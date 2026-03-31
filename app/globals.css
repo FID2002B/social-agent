@@ -1,26 +1,50 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fde4d0;
+  --foreground: #431407;
+  --accent-sunset: #ea580c;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-source-code);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+  /* Same base as body so nothing flashes or shows default white on overscroll */
+  background-color: #fde4d0;
 }
 
 body {
-  background: var(--background);
+  min-height: 100%;
+  background-color: #fde4d0;
+  background-image:
+    radial-gradient(ellipse 120% 85% at 50% -35%, rgba(251, 182, 196, 0.55), transparent 58%),
+    radial-gradient(ellipse 90% 70% at 105% 15%, rgba(253, 186, 116, 0.5), transparent 52%),
+    radial-gradient(ellipse 75% 55% at -5% 75%, rgba(245, 158, 11, 0.22), transparent 50%),
+    radial-gradient(ellipse 65% 50% at 85% 95%, rgba(234, 88, 12, 0.12), transparent 48%),
+    linear-gradient(180deg, #f9d5c8 0%, #fde4d0 38%, #fbbf77 78%, #fcd9b8 100%);
+  background-attachment: fixed;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+::selection {
+  background: rgba(234, 88, 12, 0.22);
+  color: #431407;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: 3px;
 }
