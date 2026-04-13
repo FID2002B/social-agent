@@ -26,9 +26,13 @@ if not exist node_modules (
 echo Open http://localhost:3000 in your browser after you see "Ready".
 echo Leave this window open while you use the site. Press Ctrl+C to stop.
 echo.
+echo If Next.js says another dev server is already running, close the older CMD window first,
+echo or run:  netstat -ano ^| findstr :3000   then   taskkill /PID ^<number^> /F
+echo.
 
 start "" "http://localhost:3000"
-call npm run dev
+REM Use webpack dev server to avoid Turbopack cache issues when multiple terminals touch .next
+call npm run dev:webpack
 
 echo.
 echo Server stopped or failed.

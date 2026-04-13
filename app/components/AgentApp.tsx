@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type Tab = "research" | "write" | "schedule" | "analytics";
-
 type ScheduledItem = {
   id: string;
   platform: string;
@@ -13,29 +11,31 @@ type ScheduledItem = {
 
 const STORAGE_KEY = "social-agent-schedule";
 
-/** Rotating Ex. lines—mix of everyday life, lifting/bodybuilding, and next-gen tech in plain English. */
+type StepIndex = 0 | 1 | 2 | 3;
+
+/** Rotating Ex. lines: mix of everyday life, lifting/bodybuilding, and next-gen tech in plain English. */
 const RESEARCH_TOPIC_EXAMPLES = [
   "easy weeknight dinners my family actually eats",
   "training for my first 5K starting from the couch",
-  "adopting a dog from the shelter—what I wish I'd known",
+  "what I wish I'd known before adopting a dog from the shelter",
   "saving money on groceries without extreme couponing",
   "road trip ideas when you're on a tight budget",
   "sleep tips that helped me without extra medication",
-  "helping my parents with phones and apps—without the fights",
+  "helping my parents with phones and apps without the fights",
   "what grew (and died) on my tiny balcony garden",
   "picking up an instrument again as an adult",
   "why I started therapy and what surprised me",
   "teaching kids about money in normal daily moments",
-  "a local shop or café I love—and why it matters",
+  "a local shop or café I love and why it matters",
   "juggling work while helping aging parents",
-  "noisy neighbors—what worked before I lost my cool",
-  "buying a used car for the first time—mistakes I dodged",
+  "noisy neighbors and what worked before I lost my cool",
+  "buying a used car for the first time and mistakes I dodged",
   "meal prep that isn't the same boring food every week",
   "flu season habits that actually helped our house",
   "simple walks and hikes worth doing near home",
   "staying close to friends after everyone moved away",
   "home workouts with no gym and almost no gear",
-  "when your kid starts school—what nobody warned us about",
+  "when your kid starts school and what nobody warned us about",
   "date nights that don't cost a fortune",
   "being there for a friend who got laid off",
   "holiday stress and how we slowed everything down",
@@ -46,14 +46,14 @@ const RESEARCH_TOPIC_EXAMPLES = [
   "joining a rec league when you're out of shape",
   "cooking for picky eaters without nightly battles",
   "our low-phone family game night tradition",
-  "volunteering for an hour—simple ways to help nearby",
+  "volunteering for an hour with simple ways to help nearby",
   "credit scores explained the way I finally understood them",
   "cool nature or science facts I tell my kids",
-  "in-laws, stepfamilies, or blended homes—keeping peace",
+  "keeping peace across in-laws, stepfamilies, and blended homes",
   "used cars people trust when you can't spend much",
   "throwing a kid's birthday party without going broke",
-  "skincare and makeup for real life—not influencer perfection",
-  "first job interview—what calmed my nerves",
+  "skincare and makeup for real life, not influencer perfection",
+  "first job interview and what calmed my nerves",
   "renters' rights stuff I learned the expensive way",
   "houseplants when you usually kill everything green",
   "organizing one messy closet instead of the whole house",
@@ -62,30 +62,30 @@ const RESEARCH_TOPIC_EXAMPLES = [
   "planning a small wedding or courthouse day our way",
   "why we chose public transit over a second car",
   "fun free things to do in my city this weekend",
-  "my first serious year in the gym—what actually stuck",
+  "my first serious year in the gym and what actually stuck",
   "eating enough to grow muscle without living in the kitchen",
   "cutting fat for summer without feeling weak at the gym",
   "gym anxiety on the free-weight floor as a total beginner",
-  "protein on a budget—what I buy every week",
+  "protein on a budget and what I buy every week",
   "sleep and recovery when I'm lifting heavy four days a week",
-  "ego lifting vs smart reps—injuries I dodged",
-  "push pull legs vs bro split—what fit my real schedule",
+  "ego lifting vs smart reps and injuries I dodged",
+  "push pull legs vs bro split and what fit my real schedule",
   "bulking mistakes I won't repeat",
   "tracking workouts without obsessing over every number",
   "how ChatGPT or AI assistants save me real time week to week",
-  "electric car life after one year—range worry vs reality",
+  "electric car life after one year, range worry vs reality",
   "smart-home devices that earned their spot (and ones I returned)",
-  "AI images and deepfakes—how I explain the risks to family",
-  "folding phones, watches, and wearables—hype vs daily use",
-  "quantum computers in plain English—what they are and aren't",
-  "space news this month—why it matters for regular people",
-  "robots and jobs—a calm take without sci-fi panic",
-  "better batteries and home solar—what's getting cheaper soon",
-  "brain-computer headlines—what's science fiction vs lab today",
+  "how I explain AI images and deepfake risks to my family",
+  "folding phones, watches, and wearables, hype vs daily use",
+  "quantum computers in plain English, what they are and aren't",
+  "space news this month and why it matters for regular people",
+  "robots and jobs with a calm take without sci-fi panic",
+  "better batteries and home solar and what's getting cheaper soon",
+  "brain-computer headlines, science fiction vs lab reality today",
   "laundry and dishes when you're always one day behind",
   "a morning routine that takes under fifteen minutes",
   "finding a good doctor or dentist after a move",
-  "meal kits vs cooking from scratch—what we learned on cost",
+  "meal kits vs cooking from scratch and what we learned on cost",
   "podcasts or audiobooks that got me through long commutes",
   "my honest take on meal timing and intermittent fasting",
   "leg day excuses I finally stopped making",
@@ -101,8 +101,6 @@ function capitalizeExExample(s: string): string {
 }
 
 export default function AgentApp() {
-  const [tab, setTab] = useState<Tab>("research");
-
   const [topic, setTopic] = useState("");
   const [topicExample, setTopicExample] = useState(() =>
     capitalizeExExample(RESEARCH_TOPIC_EXAMPLES[0]),
@@ -130,6 +128,11 @@ export default function AgentApp() {
   const [adaptLoading, setAdaptLoading] = useState(false);
   const [adaptError, setAdaptError] = useState("");
 
+  const [step, setStep] = useState<StepIndex>(0);
+
+  const [tiktokLinked, setTiktokLinked] = useState<boolean | null>(null);
+  const [tiktokNotice, setTiktokNotice] = useState("");
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -144,10 +147,50 @@ export default function AgentApp() {
     setTopicExample(capitalizeExExample(RESEARCH_TOPIC_EXAMPLES[i]));
   }, []);
 
+  useEffect(() => {
+    fetch("/api/auth/tiktok/status")
+      .then((r) => r.json() as Promise<{ connected?: boolean }>)
+      .then((d) => setTiktokLinked(Boolean(d.connected)))
+      .catch(() => setTiktokLinked(null));
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("tiktok_connected")) {
+      setTiktokNotice("TikTok account connected. You can call posting APIs from the server next.");
+      setTiktokLinked(true);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+    const err = p.get("tiktok_error");
+    if (err) {
+      setTiktokNotice(`TikTok: ${decodeURIComponent(err)}`);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
+
   const persistSchedule = useCallback((next: ScheduledItem[]) => {
     setScheduleList(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   }, []);
+
+  function parseApiJson<T extends Record<string, unknown>>(
+    res: Response,
+    text: string,
+  ): T {
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      if (text.trimStart().startsWith("<")) {
+        throw new Error(
+          "Server returned a web page instead of JSON. Check the terminal running `next dev` for compile errors, then refresh.",
+        );
+      }
+      throw new Error(
+        `Bad response (${res.status}): ${text.slice(0, 280)}${text.length > 280 ? "…" : ""}`,
+      );
+    }
+  }
 
   async function runResearch() {
     setResearchError("");
@@ -158,9 +201,11 @@ export default function AgentApp() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topic }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      const data = parseApiJson<{ error?: string; brief?: string }>(res, text);
       if (!res.ok) throw new Error(data.error || "Request failed");
-      setBrief(data.brief as string);
+      if (typeof data.brief !== "string") throw new Error("No brief in response.");
+      setBrief(data.brief);
     } catch (e) {
       setResearchError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -181,9 +226,11 @@ export default function AgentApp() {
           tone,
         }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      const data = parseApiJson<{ error?: string; draft?: string }>(res, text);
       if (!res.ok) throw new Error(data.error || "Request failed");
-      setDraft(data.draft as string);
+      if (typeof data.draft !== "string") throw new Error("No draft in response.");
+      setDraft(data.draft);
     } catch (e) {
       setDraftError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -206,9 +253,11 @@ export default function AgentApp() {
           currentTone: analyticsTone,
         }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      const data = parseApiJson<{ error?: string; analysis?: string }>(res, text);
       if (!res.ok) throw new Error(data.error || "Request failed");
-      setAdaptOut(data.analysis as string);
+      if (typeof data.analysis !== "string") throw new Error("No analysis in response.");
+      setAdaptOut(data.analysis);
     } catch (e) {
       setAdaptError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
@@ -234,60 +283,36 @@ export default function AgentApp() {
     persistSchedule(scheduleList.filter((x) => x.id !== id));
   }
 
-  function useBriefInWriter() {
+  function goToWriteWithBrief() {
     setWriterNotes(brief);
-    setTab("write");
+    setStep(1);
   }
-
-  const tabs: { id: Tab; label: string; hint: string }[] = [
-    { id: "research", label: "Research", hint: "Deep topic brief" },
-    { id: "write", label: "Write", hint: "Draft posts" },
-    { id: "schedule", label: "Schedule", hint: "Your queue" },
-    { id: "analytics", label: "Adapt tone", hint: "Learn from results" },
-  ];
 
   return (
     <div className="min-h-full text-stone-900">
-      <header className="border-b border-orange-400/35 bg-orange-200/45 shadow-sm shadow-orange-900/10">
-        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-widest text-orange-800/90">
-              Local · Ollama
-            </p>
-            <h1 className="bg-gradient-to-r from-orange-900 via-rose-800 to-amber-800 bg-clip-text text-xl font-semibold tracking-tight text-transparent sm:text-2xl">
-              Social Agent
-            </h1>
-            <p className="mt-1 max-w-md text-sm text-stone-600">
-              Enter your idea, get educated feedback, and construct a personal post! I can even schedule it to post for
-              you!
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                title={t.hint}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                  tab === t.id
-                    ? "bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-stone-900 shadow-md shadow-orange-400/35"
-                    : "border border-orange-400/45 bg-orange-200/35 text-stone-800 shadow-sm shadow-orange-950/10 hover:border-orange-500/50 hover:bg-orange-200/55"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+      <header className="border-b border-stone-800/70 bg-gradient-to-b from-stone-950 via-[#2a1812] to-stone-950 shadow-md shadow-black/25">
+        <div className="mx-auto flex max-w-5xl flex-col items-center px-4 py-5 text-center sm:py-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-200/65">
+            Local · Ollama
+          </p>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-orange-50 sm:text-[1.65rem]">
+            Your Social Agent
+          </h1>
+          <p className="mt-2.5 max-w-md text-sm leading-relaxed text-orange-100/80">
+            Start with an idea... end with a post lined up to go live!
+          </p>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-8">
-        {tab === "research" && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-medium text-stone-900">Research a topic</h2>
+        <div className="min-h-[min(70vh,52rem)] space-y-4">
+        {step === 0 && (
+        <section id="section-research" className="space-y-4" aria-labelledby="step-research-heading">
+            <h2 id="step-research-heading" className="text-lg font-medium text-stone-900">
+              Research a topic
+            </h2>
             <p className="text-sm text-stone-600">
-              Type what you want to post about. Your computer runs the model—nothing is sent to a paid API.
+              Type what you want to post about, and I&apos;ll dive deep for you.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-3">
               <input
@@ -312,7 +337,7 @@ export default function AgentApp() {
               onClick={runResearch}
               className="rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-md shadow-orange-500/20 transition hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100"
             >
-              {researchLoading ? "Researching…" : "Run research"}
+              {researchLoading ? "Researching…" : "Run research (if needed)"}
             </button>
             {researchError && <p className="text-sm text-rose-700">{researchError}</p>}
             <label className="block text-sm font-medium text-stone-800">Brief</label>
@@ -323,21 +348,34 @@ export default function AgentApp() {
               placeholder="Your brief will show up here. You can edit it before writing."
               className="w-full rounded-xl border border-orange-400/40 bg-orange-200/40 px-4 py-3 font-sans text-sm leading-relaxed text-stone-800 antialiased shadow-sm shadow-orange-950/10 placeholder:text-stone-500 focus:border-orange-500/55 focus:outline-none focus:ring-2 focus:ring-orange-300/25"
             />
-            <button
-              type="button"
-              disabled={!brief.trim()}
-              onClick={useBriefInWriter}
-              style={{ color: "#000000" }}
-              className="border-0 bg-transparent p-0 text-left text-sm font-semibold underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Use this in Write →
-            </button>
-          </section>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={!brief.trim()}
+                onClick={goToWriteWithBrief}
+                style={{ color: "#000000" }}
+                className="border-0 bg-transparent p-0 text-left text-sm font-semibold underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Use this in Write →
+              </button>
+              <p className="text-sm text-stone-600">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="font-medium text-orange-900/90 underline-offset-2 hover:underline"
+                >
+                  Skip research and go to Write →
+                </button>
+              </p>
+            </div>
+        </section>
         )}
 
-        {tab === "write" && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-medium text-stone-900">Write a post</h2>
+        {step === 1 && (
+        <section id="section-write" className="space-y-4" aria-labelledby="step-write-heading">
+            <h2 id="step-write-heading" className="text-lg font-medium text-stone-900">
+              Write a post
+            </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-sm font-medium text-stone-800">Platform</label>
@@ -390,12 +428,30 @@ export default function AgentApp() {
               rows={12}
               className="w-full rounded-xl border border-orange-400/40 bg-orange-200/40 px-4 py-3 text-sm leading-relaxed text-stone-800 shadow-sm shadow-orange-950/10 focus:border-orange-500/55 focus:outline-none focus:ring-2 focus:ring-orange-300/25"
             />
-          </section>
+            <div className="flex flex-col gap-3 border-t border-orange-400/25 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                type="button"
+                onClick={() => setStep(0)}
+                className="text-sm font-semibold text-stone-700 underline-offset-2 hover:underline"
+              >
+                ← Back to Research
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-md shadow-orange-500/20 transition hover:brightness-110"
+              >
+                Continue to Schedule →
+              </button>
+            </div>
+        </section>
         )}
 
-        {tab === "schedule" && (
-          <section className="space-y-6">
-            <h2 className="text-lg font-medium text-stone-900">Schedule</h2>
+        {step === 2 && (
+        <section id="section-schedule" className="space-y-6" aria-labelledby="step-schedule-heading">
+            <h2 id="step-schedule-heading" className="text-lg font-medium text-stone-900">
+              Schedule
+            </h2>
             <p className="text-sm text-stone-600">
               Saves on this device only. When you connect real social accounts later, this list can drive auto-posting.
             </p>
@@ -452,12 +508,30 @@ export default function AgentApp() {
                 </li>
               ))}
             </ul>
-          </section>
+            <div className="flex flex-col gap-3 border-t border-orange-400/25 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="text-sm font-semibold text-stone-700 underline-offset-2 hover:underline"
+              >
+                ← Back to Write
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(3)}
+                className="rounded-xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-md shadow-orange-500/20 transition hover:brightness-110"
+              >
+                Continue to Adapt tone →
+              </button>
+            </div>
+        </section>
         )}
 
-        {tab === "analytics" && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-medium text-stone-900">Adapt tone from performance</h2>
+        {step === 3 && (
+        <section id="section-adapt" className="space-y-4" aria-labelledby="step-adapt-heading">
+            <h2 id="step-adapt-heading" className="text-lg font-medium text-stone-900">
+              Adapt tone from performance
+            </h2>
             <p className="text-sm text-stone-600">
               Enter rough numbers from your analytics screen. The model suggests how to shift tone and rewrites your
               post as an example.
@@ -519,15 +593,46 @@ export default function AgentApp() {
                 {adaptOut || "Results will appear here."}
               </pre>
             </div>
-          </section>
+            <div className="border-t border-orange-400/25 pt-6">
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="text-sm font-semibold text-stone-700 underline-offset-2 hover:underline"
+              >
+                ← Back to Schedule
+              </button>
+            </div>
+        </section>
         )}
+        </div>
       </main>
 
-      <footer className="mx-auto max-w-5xl px-4 py-8 text-center text-xs text-stone-600">
-        Keep Ollama running in the background. If a request fails, pull a model:{" "}
-        <code className="rounded border border-orange-400/45 bg-orange-300/50 px-1.5 py-0.5 font-mono text-[0.8rem] text-orange-950">
-          ollama pull llama3.2
-        </code>
+      <footer className="mx-auto max-w-5xl space-y-3 px-4 py-8 text-center text-xs text-stone-600">
+        {tiktokNotice && (
+          <p className="rounded-lg border border-orange-400/40 bg-orange-200/40 px-3 py-2 text-stone-800">
+            {tiktokNotice}
+          </p>
+        )}
+        <p>
+          <a
+            href="/api/auth/tiktok"
+            className="font-medium text-orange-900/90 underline-offset-2 hover:underline"
+          >
+            Connect TikTok (OAuth)
+          </a>
+          {tiktokLinked === true && (
+            <span className="text-stone-500"> — linked on this machine</span>
+          )}
+          {tiktokLinked === false && (
+            <span className="text-stone-500"> — not linked yet</span>
+          )}
+        </p>
+        <p>
+          Keep Ollama running in the background. If a request fails, pull a model:{" "}
+          <code className="rounded border border-orange-400/45 bg-orange-300/50 px-1.5 py-0.5 font-mono text-[0.8rem] text-orange-950">
+            ollama pull llama3.2
+          </code>
+        </p>
       </footer>
     </div>
   );
